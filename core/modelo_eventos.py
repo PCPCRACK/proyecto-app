@@ -55,6 +55,9 @@ class Usuario(db.Model, UserMixin):
     envios = db.relationship("Envio", back_populates="usuario", cascade="all, delete-orphan")
     votos = db.relationship("Voto", back_populates="usuario_votante", cascade="all, delete-orphan")
     resultados = db.relationship("ResultadoTemporada", back_populates="usuario")
+    publicaciones_foro = db.relationship(
+        "PublicacionForo", back_populates="usuario", cascade="all, delete-orphan"
+    )
 
     def set_password(self, password_plano: str) -> None:
         from werkzeug.security import generate_password_hash
@@ -89,6 +92,9 @@ class Comunidad(db.Model):
     )
     tipos_reto = db.relationship("TipoReto", back_populates="comunidad", cascade="all, delete-orphan")
     temporadas = db.relationship("Temporada", back_populates="comunidad", cascade="all, delete-orphan")
+    publicaciones_foro = db.relationship(
+        "PublicacionForo", back_populates="comunidad", cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
         return f"<Comunidad {self.id} {self.nombre} ({self.codigo_invitacion})>"
@@ -197,6 +203,30 @@ class Voto(db.Model):
 
     def __repr__(self):
         return f"<Voto envio={self.envio_id} votante={self.usuario_votante_id} aprueba={self.aprueba}>"
+
+
+# ---------------------------------------------------------------------------
+# PublicacionForo — foro simple por comunidad (texto + foto opcional)
+# ---------------------------------------------------------------------------
+class PublicacionForo(db.Model):
+    __tablename__ = "publicacion_foro"
+
+    id = db.Column(db.Integer, primary_key=True)
+    comunidad_id = db.Column(db.Integer, db.ForeignKey("comunidad.id"), nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
+    texto = db.Column(db.Text, nullable=False, default="")
+    # Igual que Envio.foto_url: guarda la ruta relativa servida por
+    # dashboard.uploads. A diferencia de Envio, acá es opcional — una
+    # publicación puede ser solo texto (ver api/foro.py: exige al menos
+    # uno de los dos, texto o foto, no ambos vacíos).
+    foto_url = db.Column(db.String(300), nullable=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=ahora_utc, index=True)
+
+    comunidad = db.relationship("Comunidad", back_populates="publicaciones_foro")
+    usuario = db.relationship("Usuario", back_populates="publicaciones_foro")
+
+    def __repr__(self):
+        return f"<PublicacionForo {self.id} c={self.comunidad_id} u={self.usuario_id}>"
 
 
 # ---------------------------------------------------------------------------

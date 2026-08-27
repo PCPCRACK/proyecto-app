@@ -87,6 +87,20 @@ def serializar_envio(envio, usuario_actual_id: int | None = None) -> dict:
     return data
 
 
+def serializar_publicacion_foro(publicacion, usuario_actual_id: int | None = None, es_admin: bool = False) -> dict:
+    data = {
+        "id": publicacion.id,
+        "comunidad_id": publicacion.comunidad_id,
+        "usuario": serializar_usuario_publico(publicacion.usuario),
+        "texto": publicacion.texto,
+        "foto_url": publicacion.foto_url,
+        "timestamp": publicacion.timestamp.isoformat(),
+    }
+    if usuario_actual_id is not None:
+        data["puede_borrar"] = es_admin or publicacion.usuario_id == usuario_actual_id
+    return data
+
+
 def serializar_temporada(temporada) -> dict:
     return {
         "id": temporada.id,

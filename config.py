@@ -31,6 +31,7 @@ class Config:
     VOTOS_POSITIVOS_REQUERIDOS = 3
     LIMITE_ENVIO_HORAS = 24
     DURACION_TEMPORADA_DIAS = 30
+    PUBLICACIONES_FORO_POR_PAGINA = 20
 
     # Verificación de email / recuperación de contraseña (core/emails.py).
     # No hay proveedor SMTP configurado: por defecto los "emails" se

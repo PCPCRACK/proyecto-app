@@ -6,8 +6,13 @@ README ("API JSON / JWT").
 
 El modelo mínimo pedido para Usuario no incluía credenciales; se
 agregaron email + password_hash (ver core/modelo_eventos.py). El
-avatar es un placeholder simple: color + ícono emoji, guardado tal
-cual en avatar_config_json — no hay sistema de capas.
+avatar es por capas (ver core/avatar.py); un usuario nuevo arranca con
+AVATAR_POR_DEFECTO y lo personaliza después con
+PATCH /perfil/avatar. Cuentas viejas (de antes del sistema de capas)
+pueden seguir teniendo el formato legado {"color","icono"} en
+avatar_config_json — nadie las migra a la fuerza, se resuelve solo la
+primera vez que el usuario guarda un cambio de avatar (ver
+core/avatar.fusionar_avatar_config).
 
 Nota sobre dashboard/: sigue con su propio login por sesión
 (Flask-Login, extensions.login_manager) para que `current_user` no
@@ -22,6 +27,7 @@ from flask_jwt_extended import create_access_token, jwt_required
 
 from extensions import db, login_manager
 from core.modelo_eventos import Usuario
+from core.avatar import AVATAR_POR_DEFECTO
 from core.emails import (
     SALT_RESET_PASSWORD,
     SALT_VERIFICACION_EMAIL,
@@ -34,9 +40,6 @@ from api.auth_utils import usuario_actual
 from api.serializadores import serializar_usuario_propio
 
 auth_bp = Blueprint("auth", __name__)
-
-COLORES_AVATAR = ["#EF5350", "#AB47BC", "#5C6BC0", "#29B6F6", "#26A69A", "#9CCC65", "#FFCA28", "#FF7043"]
-ICONOS_AVATAR = ["🐱", "🐶", "🦊", "🐼", "🦁", "🐸", "🐧", "🦉", "🐢", "🦄"]
 
 
 # Sigue haciendo falta para que Flask-Login pueda resolver
@@ -72,8 +75,6 @@ def registro():
     nombre = (body.get("nombre") or "").strip()
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
-    color = body.get("color") or COLORES_AVATAR[0]
-    icono = body.get("icono") or ICONOS_AVATAR[0]
 
     errores = []
     if not nombre:
@@ -88,7 +89,7 @@ def registro():
     if errores:
         return error(" ".join(errores), 400)
 
-    usuario = Usuario(nombre=nombre, email=email, avatar_config_json={"color": color, "icono": icono})
+    usuario = Usuario(nombre=nombre, email=email, avatar_config_json=dict(AVATAR_POR_DEFECTO))
     usuario.set_password(password)
     db.session.add(usuario)
     db.session.commit()

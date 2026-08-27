@@ -10,7 +10,7 @@ import string
 import uuid
 
 from extensions import db
-from core.modelo_eventos import Comunidad, Envio, MembresiaComunidad, TipoReto, Usuario, ahora_utc
+from core.modelo_eventos import Comunidad, Envio, MembresiaComunidad, PublicacionForo, TipoReto, Usuario, ahora_utc
 from core.temporadas import crear_temporada
 
 
@@ -61,3 +61,17 @@ def crear_envio(usuario: Usuario, tipo_reto: TipoReto, estado: str = "pendiente"
     db.session.add(envio)
     db.session.commit()
     return envio
+
+
+def crear_publicacion_foro(
+    usuario: Usuario, comunidad: Comunidad, texto: str = "Hola foro", timestamp=None
+) -> PublicacionForo:
+    publicacion = PublicacionForo(
+        comunidad_id=comunidad.id,
+        usuario_id=usuario.id,
+        texto=texto,
+        timestamp=timestamp or ahora_utc(),
+    )
+    db.session.add(publicacion)
+    db.session.commit()
+    return publicacion

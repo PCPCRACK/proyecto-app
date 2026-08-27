@@ -45,7 +45,7 @@ pytest
 
 Un archivo por módulo en `tests/` (motor de puntos, temporadas,
 adaptadores, zona geográfica, auth, cierre en background, comunidades
-HTTP), además del script de humo de arriba que sigue siendo la prueba
+HTTP, foro, avatar), además del script de humo de arriba que sigue siendo la prueba
 end-to-end de referencia.
 
 ## API JSON / JWT (para la app móvil React Native)
@@ -106,6 +106,7 @@ form-encoded, salvo donde dice "multipart" (subida de archivo).
 | POST | `/resetear-password/<token>` | no | `password` | `mensaje` |
 | GET | `/perfil-actual` | sí | — | `usuario` (chico, para validar el token guardado al abrir la app) |
 | GET | `/perfil/` | sí | — | `usuario, comunidades[], historial[]` (el "cuadro de trofeos" completo) |
+| PATCH | `/perfil/avatar` | sí | config parcial o completa (ej. `{"pelo_color":"rubio"}`) | `usuario` |
 | GET | `/comunidades/` | sí | — | `comunidades[]` (membresías del usuario) |
 | POST | `/comunidades/crear` | sí | `nombre, tipo?("grupo_codigo"\|"zona_geografica"), codigo_postal?` | `comunidad` |
 | POST | `/comunidades/unirse` | sí | `tipo?, codigo?` (grupo_codigo) o `tipo, codigo_postal, direccion` (zona_geografica) | `comunidad` |
@@ -114,6 +115,9 @@ form-encoded, salvo donde dice "multipart" (subida de archivo).
 | POST | `/comunidades/<id>/retos/crear` | sí, admin | `nombre, descripcion?, puntos_base, nivel_confianza("alto"\|"medio"\|"bajo")` | `tipo_reto` |
 | POST | `/comunidades/<id>/retos/<reto_id>/envios` | sí, miembro | **multipart**: campo `foto` (archivo) | `envio` (incluye `foto_url`) |
 | POST | `/envios/<envio_id>/votar` | sí, miembro | `aprueba: "si"\|"no"` | `envio` |
+| GET | `/comunidades/<id>/foro?pagina=1` | sí, miembro | — | `publicaciones[], pagina, por_pagina, total, total_paginas` |
+| POST | `/comunidades/<id>/foro` | sí, miembro | `texto?` + **multipart opcional**: campo `foto` (al menos uno de los dos) | `publicacion` |
+| DELETE | `/foro/<publicacion_id>` | sí, dueño o admin | — | `mensaje` |
 | GET | `/uploads/<archivo>` | no | — | el archivo de imagen tal cual (no es JSON) |
 
 Notas rápidas para armar la app:
@@ -126,6 +130,43 @@ Notas rápidas para armar la app:
   ser `"cerrando"` para saber cuándo terminó.
 - `nivel_confianza` es hoy solo informativo: todo reto se verifica
   igual (evidencia + votación), sin importar cuál se elija.
+- El foro es de moderación básica a propósito (MVP): borrar la propia
+  publicación, o cualquiera si sos admin de la comunidad — no hay
+  reportes ni edición todavía. Cada publicación trae `puede_borrar`
+  ya calculado (dueño o admin) para no tener que recalcularlo en la
+  app. `por_pagina` es fijo (`PUBLICACIONES_FORO_POR_PAGINA` en
+  `config.py`, 20 por defecto), no se puede pedir otro tamaño de
+  página desde el cliente.
+
+## Avatar por capas
+
+Reemplaza el placeholder viejo (color + ícono emoji). El catálogo
+canónico —8 categorías (`cara`, `piel`, `ojos`, `pelo_estilo`,
+`pelo_color`, `ropa_estilo`, `ropa_color`, `accesorio`), cada una con
+sus opciones válidas— vive en `core/avatar.py` y está espejado a mano
+en `retos-app-movil/avatar/catalogo.ts` (quien de verdad dibuja el
+avatar, con `react-native-svg`). El backend solo valida y guarda:
+`Usuario.avatar_config_json` es el mismo campo JSON de siempre, ahora
+con estas claves en vez de `color`/`icono`.
+
+- Un usuario nuevo arranca con `AVATAR_POR_DEFECTO` (ver
+  `core/avatar.py`).
+- `PATCH /perfil/avatar` acepta una config **parcial** — solo la
+  categoría que cambió — y la fusiona con lo ya guardado
+  (`core/avatar.fusionar_avatar_config`). Cualquier PATCH exitoso deja
+  la config en formato nuevo y completo (las 8 categorías presentes),
+  incluso si la cuenta todavía tenía el formato viejo.
+- Agregar una opción nueva a una categoría existente, o una categoría
+  entera nueva, no rompe avatares ya guardados: `avatar_config_valida()`
+  no exige que estén todas las categorías presentes, y tanto el
+  backend como `<Avatar>` (móvil) usan el default para las que falten.
+  Este mismo catálogo es el punto pensado para vender skins a futuro
+  (marcar una opción como premium es metadata del catálogo, no
+  requiere tocar el esquema ni la config guardada de nadie).
+- Cuentas viejas (formato `{"color","icono"}`) no se migran a la
+  fuerza: `<Avatar>` (móvil) detecta el formato legado y sigue
+  mostrando el círculo de color + emoji hasta que el usuario entra al
+  editor y guarda un cambio.
 
 ## Decisiones tomadas (confirmadas contigo antes de codear)
 
@@ -164,6 +205,7 @@ core/            Lógica de dominio pura, sin saber nada de HTTP.
   modelo_eventos.py   Modelo canónico (todas las tablas SQLAlchemy).
   motor_puntos.py     Reglas de envío, votación y cálculo de ranking.
   temporadas.py       Ciclo de vida de temporadas (crear / cerrar).
+  avatar.py           Catálogo del avatar por capas + validación.
 
 adaptadores/     Cómo se entra a una comunidad, por tipo.
   base.py             Interfaz abstracta ComunidadAdapterBase.
@@ -171,7 +213,7 @@ adaptadores/     Cómo se entra a una comunidad, por tipo.
   zona_geografica.py  Zona por código postal autodeclarado.
 
 api/             API JSON (capa HTTP), un módulo por área.
-  auth.py, comunidades.py, retos.py, envios.py, perfil.py
+  auth.py, comunidades.py, retos.py, envios.py, perfil.py, foro.py
   auth_utils.py       usuario_actual() a partir del JWT de la request.
   respuestas.py        Formato {ok, data} / {ok, error} consistente.
   serializadores.py    Modelo de core/ -> dict serializable a JSON.
