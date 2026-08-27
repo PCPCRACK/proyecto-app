@@ -170,17 +170,25 @@ adaptadores/     Cómo se entra a una comunidad, por tipo.
   grupo_codigo.py     Grupo por código de invitación aleatorio.
   zona_geografica.py  Zona por código postal autodeclarado.
 
-api/             Endpoints Flask (capa HTTP), un módulo por área.
+api/             API JSON (capa HTTP), un módulo por área.
   auth.py, comunidades.py, retos.py, envios.py, perfil.py
+  auth_utils.py       usuario_actual() a partir del JWT de la request.
+  respuestas.py        Formato {ok, data} / {ok, error} consistente.
+  serializadores.py    Modelo de core/ -> dict serializable a JSON.
 
-dashboard/       Frontend Jinja2 + estáticos + ruta de /uploads.
+dashboard/       Frontend Jinja2 original + estáticos + ruta de
+                 /uploads. Sin borrar, pero sus formularios ya no
+                 funcionan de punta a punta (ver nota arriba).
 ```
 
 ### Por qué esta separación importa para escalar
 
 - **core/ no importa nada de Flask salvo `current_app.config`** (para
   leer constantes como "3 votos" o "24 horas"). Si mañana la app se
-  parte en un backend API + frontend separado, `core/` no cambia.
+  parte en un backend API + frontend separado, `core/` no cambia —
+  y así fue: la migración de sesión a JWT y de HTML a JSON tocó
+  `api/`, `app.py`, `extensions.py` y `config.py`, pero ni un archivo
+  de `core/` ni de `adaptadores/`.
 - **adaptadores/base.py es el único lugar que sabe "cómo se entra a
   una comunidad"**. Agregar un tipo nuevo (una verificación GPS
   adicional para zonas, de empresa por dominio de correo — ambos
