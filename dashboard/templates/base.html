@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block titulo %}Retos{% endblock %} · RetosApp</title>
+    <link rel="stylesheet" href="{{ url_for('dashboard.static', filename='css/style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+    <header class="topbar">
+        <a class="marca" href="{{ url_for('dashboard.home') }}">🏆 RetosApp</a>
+        {% if current_user.is_authenticated %}
+        <nav class="nav">
+            <a href="{{ url_for('comunidades.index') }}">Mis comunidades</a>
+            <a href="{{ url_for('comunidades.crear') }}">Crear comunidad</a>
+            <a href="{{ url_for('comunidades.unirse') }}">Unirme con código</a>
+            <a href="{{ url_for('perfil.ver') }}">
+                {{ current_user.avatar_config_json.get('icono', '👤') }} {{ current_user.nombre }}
+            </a>
+            <a href="{{ url_for('auth.logout') }}">Salir</a>
+        </nav>
+        {% else %}
+        <nav class="nav">
+            <a href="{{ url_for('auth.login') }}">Entrar</a>
+            <a href="{{ url_for('auth.registro') }}">Crear cuenta</a>
+        </nav>
+        {% endif %}
+    </header>
+
+    <main class="contenido">
+        {% if current_user.is_authenticated and not current_user.email_verificado %}
+        <div class="flash flash-info">
+            Tu email todavía no está verificado.
+            <a href="{{ url_for('auth.reenviar_verificacion') }}">Reenviar email de verificación</a>.
+        </div>
+        {% endif %}
+
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+            <div class="flashes">
+                {% for categoria, mensaje in mensajes %}
+                <div class="flash flash-{{ categoria }}">{{ mensaje }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

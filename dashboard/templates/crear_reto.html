@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Crear reto{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Crear tipo de reto en "{{ comunidad.nombre }}"</h1>
+    <p class="subtitulo">El método de verificación es por votación de la comunidad (fijo en este MVP).</p>
+    <form class="formulario" method="post">
+        <label for="nombre">Nombre del reto</label>
+        <input type="text" id="nombre" name="nombre" value="{{ nombre }}" required>
+
+        <label for="descripcion">Descripción</label>
+        <textarea id="descripcion" name="descripcion" rows="3">{{ descripcion }}</textarea>
+
+        <label for="puntos_base">Puntos base</label>
+        <input type="number" id="puntos_base" name="puntos_base" min="1" value="{{ puntos_base }}" required>
+
+        <label for="nivel_confianza">Nivel de confianza</label>
+        <select id="nivel_confianza" name="nivel_confianza">
+            {% for n in niveles %}
+            <option value="{{ n }}" {% if n == nivel_confianza %}selected{% endif %}>{{ n | capitalize }}</option>
+            {% endfor %}
+        </select>
+
+        <div class="ayuda-nivel-confianza">
+            <strong>¿Qué significa cada nivel?</strong>
+            <ul>
+                <li>
+                    <strong>Alto</strong> — <span class="etiqueta-no-disponible">no disponible todavía</span>:
+                    se verificaría automático con datos de sensor (GPS, reloj inteligente).
+                </li>
+                <li>
+                    <strong>Medio</strong> — <span class="etiqueta-no-disponible">no disponible todavía</span>:
+                    el usuario sube foto o video como evidencia.
+                </li>
+                <li>
+                    <strong>Bajo</strong> — <span class="etiqueta-disponible">✓ el único método activo hoy</span>:
+                    evidencia (foto) + votación de la comunidad.
+                </li>
+            </ul>
+            <p style="margin: 0.5rem 0 0;">
+                Elijas el nivel que elijas, en este MVP <strong>todos los retos funcionan igual</strong>
+                que "Bajo": se sube una foto y se aprueba con 3 votos de la comunidad. El nivel queda
+                guardado para cuando se activen los otros métodos de verificación.
+            </p>
+        </div>
+
+        <button type="submit">Crear reto</button>
+    </form>
+</div>
+{% endblock %}

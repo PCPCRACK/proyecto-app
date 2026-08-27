@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(where redis-server *)",
+      "Bash(where docker *)",
+      "Bash(docker --version)",
+      "Bash(redis-cli ping *)",
+      "Bash(command -v docker)",
+      "Bash(command -v redis-server)",
+      "Bash(command -v redis-cli)",
+      "Bash(wsl --status)",
+      "Bash(wsl -l -v)",
+      "Bash(python -c \"import itsdangerous; print\\('itsdangerous', itsdangerous.__version__\\)\")",
+      "Bash(python -c \"import pytest; print\\('pytest', pytest.__version__\\)\")",
+      "Bash(pip show *)",
+      "Bash(python -c \"import flask; print\\('flask', flask.__version__\\)\")",
+      "Bash(pip list *)",
+      "Bash(python -m venv .venv)",
+      "Bash(\".venv/Scripts/python.exe\" -m pip install --quiet -r requirements.txt)",
+      "Bash(\".venv/Scripts/python.exe\" -m pip show itsdangerous)",
+      "Bash(\".venv/Scripts/python.exe\" test_flujo_completo.py)",
+      "Bash(python -c ' *)",
+      "Bash(\".venv/Scripts/python.exe\" -m pip install --quiet APScheduler==3.10.4)",
+      "Bash(PYTHONIOENCODING=utf-8 \".venv/Scripts/python.exe\" test_flujo_completo.py)"
+    ]
+  }
+}

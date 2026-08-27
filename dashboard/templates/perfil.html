@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}Mi perfil{% endblock %}
+{% block content %}
+<div class="card">
+    <span class="avatar-circulo" style="background:{{ usuario.avatar_config_json.get('color', '#ccc') }}; width:3rem; height:3rem; font-size:1.6rem;">
+        {{ usuario.avatar_config_json.get('icono', '👤') }}
+    </span>
+    <h1 style="display:inline-block; margin-left:0.6rem;">{{ usuario.nombre }}</h1>
+    <p class="subtitulo">{{ usuario.email }} · miembro desde {{ usuario.fecha_registro | fecha }}</p>
+</div>
+
+<div class="card">
+    <h2>Mis comunidades</h2>
+    {% if not membresias %}
+    <p>Todavía no perteneces a ninguna comunidad.</p>
+    {% else %}
+    <ul>
+        {% for m in membresias %}
+        <li>
+            <a href="{{ url_for('comunidades.detalle', comunidad_id=m.comunidad.id) }}">{{ m.comunidad.nombre }}</a>
+            {% if m.es_admin %}<span class="chip chip-admin">Admin</span>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>🏆 Cuadro de trofeos</h2>
+    {% if not historial %}
+    <p>Todavía no hay temporadas cerradas en tus comunidades.</p>
+    {% else %}
+    <table>
+        <thead><tr><th>Comunidad</th><th>Temporada</th><th>Posición</th><th>Puntos</th><th>Medalla</th></tr></thead>
+        <tbody>
+            {% for resultado, comunidad_nombre in historial %}
+            <tr>
+                <td>{{ comunidad_nombre }}</td>
+                <td>{{ resultado.temporada.fecha_inicio | fecha }} — {{ resultado.temporada.fecha_fin | fecha }}</td>
+                <td>#{{ resultado.posicion }}</td>
+                <td>{{ resultado.puntos_finales }}</td>
+                <td>
+                    {% if resultado.recompensa_otorgada == 'oro' %}<span class="medalla-oro">🥇 Oro</span>
+                    {% elif resultado.recompensa_otorgada == 'plata' %}<span class="medalla-plata">🥈 Plata</span>
+                    {% elif resultado.recompensa_otorgada == 'bronce' %}<span class="medalla-bronce">🥉 Bronce</span>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</div>
+{% endblock %}

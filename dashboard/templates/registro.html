@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Crear cuenta{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Crear cuenta</h1>
+    <form class="formulario" method="post">
+        <label for="nombre">Nombre</label>
+        <input type="text" id="nombre" name="nombre" value="{{ nombre }}" required>
+
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ email }}" required>
+
+        <label for="password">Contraseña (mínimo 6 caracteres)</label>
+        <input type="password" id="password" name="password" minlength="6" required>
+
+        <label>Color de avatar</label>
+        <div class="selector-opciones">
+            {% for c in colores %}
+            <label>
+                <input type="radio" name="color" value="{{ c }}" {% if c == color %}checked{% endif %}>
+                <span style="background:{{ c }}; padding:0.4rem 0.7rem;">&nbsp;</span>
+            </label>
+            {% endfor %}
+        </div>
+
+        <label>Ícono de avatar</label>
+        <div class="selector-opciones">
+            {% for i in iconos %}
+            <label>
+                <input type="radio" name="icono" value="{{ i }}" {% if i == icono %}checked{% endif %}>
+                <span>{{ i }}</span>
+            </label>
+            {% endfor %}
+        </div>
+
+        <button type="submit">Registrarme</button>
+    </form>
+    <p class="subtitulo">¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}">Inicia sesión</a>.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}Unirme a una comunidad{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Unirme a una comunidad</h1>
+    <form class="formulario" method="post">
+        <label>Tipo de comunidad</label>
+        <div class="selector-tipo">
+            <label>
+                <input type="radio" name="tipo" value="grupo_codigo" {% if tipo != "zona_geografica" %}checked{% endif %}>
+                <span>Grupo con código de invitación</span>
+            </label>
+            <label>
+                <input type="radio" name="tipo" value="zona_geografica" {% if tipo == "zona_geografica" %}checked{% endif %}>
+                <span>Zona geográfica</span>
+            </label>
+        </div>
+
+        <div class="campo-grupo-codigo">
+            <label for="codigo">Código de invitación</label>
+            <input type="text" id="codigo" name="codigo" value="{{ codigo }}" style="text-transform:uppercase">
+        </div>
+
+        <div class="campo-zona-geografica">
+            <label for="codigo_postal">Código postal de tu zona</label>
+            <input type="text" id="codigo_postal" name="codigo_postal" value="{{ codigo_postal }}" placeholder="Ej: 110221" inputmode="numeric">
+
+            <label for="direccion">Tu dirección completa</label>
+            <input type="text" id="direccion" name="direccion" value="{{ direccion }}" placeholder="Calle, número, ciudad">
+            <p class="subtitulo" style="margin:0;">
+                Solo se usa para verificar el código postal — nunca se muestra a otros miembros de la comunidad.
+            </p>
+        </div>
+
+        <button type="submit">Unirme</button>
+    </form>
+</div>
+{% endblock %}

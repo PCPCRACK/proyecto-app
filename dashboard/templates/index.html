@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Mis comunidades{% endblock %}
+{% block content %}
+<h1>Mis comunidades</h1>
+
+{% if not membresias %}
+<div class="card">
+    <p>Todavía no perteneces a ninguna comunidad.</p>
+    <p>
+        <a class="boton" href="{{ url_for('comunidades.crear') }}">Crear una comunidad</a>
+        <a class="boton secundario" href="{{ url_for('comunidades.unirse') }}">Unirme con un código</a>
+    </p>
+</div>
+{% else %}
+<div class="grid-comunidades">
+    {% for m in membresias %}
+    <a class="card" style="text-decoration:none; color:inherit;" href="{{ url_for('comunidades.detalle', comunidad_id=m.comunidad.id) }}">
+        <h3>{{ m.comunidad.nombre }}</h3>
+        <p class="subtitulo">
+            {% if m.comunidad.tipo == "zona_geografica" %}Código postal{% else %}Código{% endif %}:
+            {{ m.comunidad.codigo_invitacion }}
+        </p>
+        {% if m.comunidad.tipo == "zona_geografica" %}<span class="chip">📍 Zona geográfica</span>{% endif %}
+        {% if m.es_admin %}<span class="chip chip-admin">Admin</span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+<p style="margin-top:1.2rem;">
+    <a class="boton" href="{{ url_for('comunidades.crear') }}">Crear otra comunidad</a>
+    <a class="boton secundario" href="{{ url_for('comunidades.unirse') }}">Unirme con un código</a>
+</p>
+{% endif %}
+{% endblock %}

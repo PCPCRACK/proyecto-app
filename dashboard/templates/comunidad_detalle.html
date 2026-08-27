@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block titulo %}{{ comunidad.nombre }}{% endblock %}
+{% block head_extra %}
+{# OJO: un {% block %} envuelto en {% if %} en una plantilla hija NO es
+   condicional — Jinja registra el override del bloque igual, sin
+   importar el if que lo rodea (así se coló el bug: esta meta refrescaba
+   la página cada 3s siempre, sin importar el estado de la temporada,
+   cortando cualquier subida de archivo que tardara más que eso). La
+   condición tiene que estar DENTRO del bloque. #}
+{% if temporada.estado == "cerrando" %}
+<meta http-equiv="refresh" content="3">
+{% endif %}
+{% endblock %}
+{% block content %}
+<h1>{{ comunidad.nombre }}
+    {% if membresia.es_admin %}<span class="chip chip-admin">Admin</span>{% endif %}
+</h1>
+<p class="subtitulo">
+    {% if comunidad.tipo == "zona_geografica" %}
+    Código postal de la zona: <span class="codigo-invitacion">{{ comunidad.codigo_invitacion }}</span>
+    {% else %}
+    Código de invitación: <span class="codigo-invitacion">{{ comunidad.codigo_invitacion }}</span>
+    {% endif %}
+</p>
+<p class="subtitulo">
+    Temporada activa desde {{ temporada.fecha_inicio | fecha }} hasta {{ temporada.fecha_fin | fecha }}
+</p>
+
+<div class="card">
+    <h2>🏅 Ranking de la temporada</h2>
+    {% if not ranking %}
+    <p>Todavía no hay miembros con puntos.</p>
+    {% else %}
+    <table>
+        <thead><tr><th>#</th><th>Miembro</th><th>Puntos</th></tr></thead>
+        <tbody>
+            {% for fila in ranking %}
+            <tr class="{% if fila.posicion == 1 %}fila-podio-1{% elif fila.posicion == 2 %}fila-podio-2{% elif fila.posicion == 3 %}fila-podio-3{% endif %}">
+                <td>
+                    {% if fila.posicion == 1 %}<span class="medalla-oro">🥇</span>
+                    {% elif fila.posicion == 2 %}<span class="medalla-plata">🥈</span>
+                    {% elif fila.posicion == 3 %}<span class="medalla-bronce">🥉</span>
+                    {% else %}{{ fila.posicion }}{% endif %}
+                </td>
+                <td>
+                    <span class="avatar-circulo" style="background:{{ fila.usuario.avatar_config_json.get('color', '#ccc') }}">
+                        {{ fila.usuario.avatar_config_json.get('icono', '👤') }}
+                    </span>
+                    {{ fila.usuario.nombre }}
+                </td>
+                <td>{{ fila.puntos }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if temporada.estado == "cerrando" %}
+    <p class="flash flash-info" style="margin-top:0.8rem;">
+        ⏳ Cerrando temporada en segundo plano... esta página se refresca sola en unos segundos.
+    </p>
+    {% elif membresia.es_admin %}
+    <form method="post" action="{{ url_for('comunidades.cerrar_temporada', comunidad_id=comunidad.id) }}"
+          onsubmit="return confirm('¿Cerrar la temporada actual? Se archiva el ranking y empieza una nueva temporada en 0 puntos.');"
+          style="margin-top:0.8rem;">
+        <button type="submit" class="secundario">Cerrar temporada</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>🎯 Tipos de reto</h2>
+    {% if membresia.es_admin %}
+    <p><a class="boton" href="{{ url_for('retos.crear', comunidad_id=comunidad.id) }}">+ Crear tipo de reto</a></p>
+    {% endif %}
+
+    {% if not comunidad.tipos_reto %}
+    <p>Todavía no hay retos creados{% if membresia.es_admin %}, crea el primero arriba{% endif %}.</p>
+    {% else %}
+    {% for reto in comunidad.tipos_reto %}
+    <div style="border-top:1px solid var(--borde); padding-top:0.8rem; margin-top:0.8rem;">
+        <h3>{{ reto.nombre }} <span class="chip">+{{ reto.puntos_base }} pts</span> <span class="chip">confianza: {{ reto.nivel_confianza }}</span></h3>
+        {% if reto.descripcion %}<p class="subtitulo">{{ reto.descripcion }}</p>{% endif %}
+
+        <form class="formulario" method="post" enctype="multipart/form-data"
+              action="{{ url_for('envios.subir', comunidad_id=comunidad.id, tipo_reto_id=reto.id) }}">
+            <input type="file" name="foto" accept="image/*" required>
+            <button type="submit" class="secundario">Subir evidencia</button>
+        </form>
+    </div>
+    {% endfor %}
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>🗳️ Envíos pendientes de votación ({{ envios_pendientes|length }})</h2>
+    {% if not envios_pendientes %}
+    <p>No hay envíos pendientes ahora mismo.</p>
+    {% else %}
+    {% for envio in envios_pendientes %}
+    <div style="border-top:1px solid var(--borde); padding-top:0.8rem; margin-top:0.8rem;">
+        <p>
+            <span class="avatar-circulo" style="background:{{ envio.usuario.avatar_config_json.get('color', '#ccc') }}">
+                {{ envio.usuario.avatar_config_json.get('icono', '👤') }}
+            </span>
+            <strong>{{ envio.usuario.nombre }}</strong> · {{ envio.tipo_reto.nombre }}
+            <span class="subtitulo">({{ envio.timestamp | fecha }})</span>
+        </p>
+        <img class="envio-foto" src="{{ envio.foto_url }}" alt="Evidencia de {{ envio.tipo_reto.nombre }}">
+        <p class="subtitulo">Votos positivos: {{ envio.votos | selectattr('aprueba') | list | length }} / 3 requeridos</p>
+
+        {% if envio.usuario_id == current_user.id %}
+        <p class="subtitulo">No puedes votar tu propio envío.</p>
+        {% elif envio.votos | selectattr('usuario_votante_id', 'equalto', current_user.id) | list %}
+        <p class="subtitulo">Ya votaste este envío.</p>
+        {% else %}
+        <div class="acciones-envio">
+            <form method="post" action="{{ url_for('envios.votar', envio_id=envio.id) }}">
+                <input type="hidden" name="aprueba" value="si">
+                <button type="submit">👍 Aprobar</button>
+            </form>
+            <form method="post" action="{{ url_for('envios.votar', envio_id=envio.id) }}">
+                <input type="hidden" name="aprueba" value="no">
+                <button type="submit" class="secundario">👎 Rechazar</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+</div>
+
+{% if temporadas_cerradas %}
+<div class="card">
+    <h2>📜 Temporadas cerradas</h2>
+    <ul>
+        {% for t in temporadas_cerradas %}
+        <li>{{ t.fecha_inicio | fecha }} — {{ t.fecha_fin | fecha }}</li>
+        {% endfor %}
+    </ul>
+    <p class="subtitulo">Los resultados detallados de cada usuario aparecen en su perfil.</p>
+</div>
+{% endif %}
+{% endblock %}

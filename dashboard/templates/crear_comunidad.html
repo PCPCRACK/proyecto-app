@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Crear comunidad{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Crear comunidad</h1>
+    <p class="subtitulo">Tú quedas como admin.</p>
+    <form class="formulario" method="post">
+        <label>Tipo de comunidad</label>
+        <div class="selector-tipo">
+            <label>
+                <input type="radio" name="tipo" value="grupo_codigo" {% if tipo != "zona_geografica" %}checked{% endif %}>
+                <span>
+                    Grupo con código de invitación
+                    <span class="ayuda-opcion">Amigos, familia, compañeros — se unen con un código que compartís vos.</span>
+                </span>
+            </label>
+            <label>
+                <input type="radio" name="tipo" value="zona_geografica" {% if tipo == "zona_geografica" %}checked{% endif %}>
+                <span>
+                    Zona geográfica
+                    <span class="ayuda-opcion">Un barrio, una urbanización, un campus — se unen escribiendo el código postal de la zona.</span>
+                </span>
+            </label>
+        </div>
+
+        <label for="nombre">Nombre</label>
+        <input type="text" id="nombre" name="nombre" value="{{ nombre }}" placeholder="Ej: Amigos del gym / Chapinero Alto" required>
+
+        <div class="campo-grupo-codigo">
+            <p class="subtitulo" style="margin:0;">Se genera un código de invitación aleatorio automáticamente al crear.</p>
+        </div>
+
+        <div class="campo-zona-geografica">
+            <label for="codigo_postal">Código postal que representa esta zona</label>
+            <input type="text" id="codigo_postal" name="codigo_postal" value="{{ codigo_postal }}" placeholder="Ej: 110221" inputmode="numeric">
+            <p class="subtitulo" style="margin:0;">
+                Quien se quiera unir va a tener que escribir este mismo código postal
+                (verificación autodeclarada — todavía no hay validación por GPS).
+            </p>
+        </div>
+
+        <button type="submit">Crear</button>
+    </form>
+</div>
+{% endblock %}
