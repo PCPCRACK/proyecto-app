@@ -43,8 +43,23 @@ def agregar_miembro(comunidad: Comunidad, usuario: Usuario, rol: str = "miembro"
     return membresia
 
 
-def crear_tipo_reto(comunidad: Comunidad, nombre: str = "Reto de prueba", puntos: int = 10) -> TipoReto:
-    reto = TipoReto(comunidad_id=comunidad.id, nombre=nombre, puntos_base=puntos)
+def crear_tipo_reto(
+    comunidad: Comunidad,
+    nombre: str = "Reto de prueba",
+    puntos: int = 10,
+    nivel_confianza: str = "medio",
+    metrica_requerida: str | None = None,
+    valor_objetivo: float | None = None,
+) -> TipoReto:
+    reto = TipoReto(
+        comunidad_id=comunidad.id,
+        nombre=nombre,
+        puntos_base=puntos,
+        nivel_confianza=nivel_confianza,
+        metodo_verificacion="salud_automatica" if nivel_confianza == "alto" else "votacion",
+        metrica_requerida=metrica_requerida,
+        valor_objetivo=valor_objetivo,
+    )
     db.session.add(reto)
     db.session.commit()
     return reto

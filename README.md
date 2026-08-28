@@ -45,7 +45,7 @@ pytest
 
 Un archivo por módulo en `tests/` (motor de puntos, temporadas,
 adaptadores, zona geográfica, auth, cierre en background, comunidades
-HTTP, foro, avatar), además del script de humo de arriba que sigue siendo la prueba
+HTTP, foro, avatar, verificación de salud), además del script de humo de arriba que sigue siendo la prueba
 end-to-end de referencia.
 
 ## API JSON / JWT (para la app móvil React Native)
@@ -112,8 +112,9 @@ form-encoded, salvo donde dice "multipart" (subida de archivo).
 | POST | `/comunidades/unirse` | sí | `tipo?, codigo?` (grupo_codigo) o `tipo, codigo_postal, direccion` (zona_geografica) | `comunidad` |
 | GET | `/comunidades/<id>` | sí, miembro | — | `comunidad, membresia, temporada, ranking[], tipos_reto[], envios_pendientes[], temporadas_cerradas[]` |
 | POST | `/comunidades/<id>/cerrar_temporada` | sí, admin | — | `mensaje, temporada` |
-| POST | `/comunidades/<id>/retos/crear` | sí, admin | `nombre, descripcion?, puntos_base, nivel_confianza("alto"\|"medio"\|"bajo")` | `tipo_reto` |
+| POST | `/comunidades/<id>/retos/crear` | sí, admin | `nombre, descripcion?, puntos_base, nivel_confianza("alto"\|"medio"\|"bajo")` + si es `"alto"`: `metrica_requerida("pasos"\|"distancia_km"\|"calorias"), valor_objetivo` | `tipo_reto` |
 | POST | `/comunidades/<id>/retos/<reto_id>/envios` | sí, miembro | **multipart**: campo `foto` (archivo) | `envio` (incluye `foto_url`) |
+| POST | `/comunidades/<id>/retos/<reto_id>/verificar_salud` | sí, miembro | `metrica, valor, fuente?("health_connect" por defecto)` | `envio` (`estado:"aprobado"` directo, `foto_url: null`) |
 | POST | `/envios/<envio_id>/votar` | sí, miembro | `aprueba: "si"\|"no"` | `envio` |
 | GET | `/comunidades/<id>/foro?pagina=1` | sí, miembro | — | `publicaciones[], pagina, por_pagina, total, total_paginas` |
 | POST | `/comunidades/<id>/foro` | sí, miembro | `texto?` + **multipart opcional**: campo `foto` (al menos uno de los dos) | `publicacion` |
@@ -128,8 +129,10 @@ Notas rápidas para armar la app:
   (ranking final + archivo de resultados) corre en background —
   pollear `GET /comunidades/<id>` hasta que `temporada.estado` deje de
   ser `"cerrando"` para saber cuándo terminó.
-- `nivel_confianza` es hoy solo informativo: todo reto se verifica
-  igual (evidencia + votación), sin importar cuál se elija.
+- `nivel_confianza="alto"` ahora dispara verificación automática (ver
+  "Verificación automática de retos" más abajo) — `"medio"`/`"bajo"`
+  siguen siendo evidencia + votación como siempre, sin diferencia real
+  entre ellos todavía.
 - El foro es de moderación básica a propósito (MVP): borrar la propia
   publicación, o cualquiera si sos admin de la comunidad — no hay
   reportes ni edición todavía. Cada publicación trae `puede_borrar`
@@ -167,6 +170,42 @@ con estas claves en vez de `color`/`icono`.
   fuerza: `<Avatar>` (móvil) detecta el formato legado y sigue
   mostrando el círculo de color + emoji hasta que el usuario entra al
   editor y guarda un cambio.
+
+## Verificación automática de retos (Health Connect)
+
+`nivel_confianza="alto"` ya no es solo una etiqueta: dispara
+verificación automática con datos de salud, sin foto ni votación. Hoy
+solo está integrado **Health Connect en Android** — no hay Apple
+HealthKit ni Strava todavía (deliberadamente fuera de alcance de este
+paso).
+
+- **`core/verificadores/`** es un paquete nuevo, hermano de
+  `adaptadores/` pero para un problema distinto: `adaptadores/`
+  decide "cómo se entra a una comunidad", `verificadores/` decide
+  "cómo se aprueba un reto sin evidencia+votación". Mismo patrón
+  (interfaz base + registro central en `__init__.py`) para poder sumar
+  una fuente nueva (Apple HealthKit, Strava, un pulsómetro, lo que
+  sea) sin tocar `core/motor_puntos.py` ni `api/`: una clase nueva que
+  herede de `VerificadorSaludBase`, declarar qué métricas sabe
+  reportar, y registrarla.
+- Al crear un reto con `nivel_confianza="alto"` hay que mandar
+  `metrica_requerida` (una de `core.verificadores.base.METRICAS_CONOCIDAS`:
+  `"pasos"`, `"distancia_km"`, `"calorias"`) y `valor_objetivo` (el
+  umbral a alcanzar o superar). Quedan en `null` para retos
+  `"medio"`/`"bajo"`.
+- `POST .../verificar_salud` recibe lo que la app ya leyó de Health
+  Connect (`metrica`, `valor`) y crea el `Envio` **ya aprobado**
+  (`foto_url: null`) si `valor >= valor_objetivo` — sin pasar por
+  `envios_pendientes` ni votación. El backend nunca habla con Health
+  Connect directamente (es una API on-device, no hay forma); confía en
+  que la app leyó el dato real porque Health Connect exige permiso
+  explícito del usuario para leerlo.
+- Antifraude básico: mismo límite de 1 envío por `tipo_reto` cada 24h
+  que ya existía para evidencia por foto (`usuario_puede_enviar()`,
+  reusado tal cual — es la misma tabla `Envio` la que cuenta, no
+  importa cómo se aprobó). La fuente queda auditada en
+  `Envio.fuente_verificacion` / `metrica_reportada` / `valor_reportado`
+  para poder revisar patrones sospechosos más adelante si hace falta.
 
 ## Decisiones tomadas (confirmadas contigo antes de codear)
 
@@ -206,6 +245,9 @@ core/            Lógica de dominio pura, sin saber nada de HTTP.
   motor_puntos.py     Reglas de envío, votación y cálculo de ranking.
   temporadas.py       Ciclo de vida de temporadas (crear / cerrar).
   avatar.py           Catálogo del avatar por capas + validación.
+  verificadores/      Cómo se aprueba un reto sin evidencia+votación.
+    base.py               Interfaz abstracta VerificadorSaludBase.
+    health_connect.py     Único verificador implementado hoy (Android).
 
 adaptadores/     Cómo se entra a una comunidad, por tipo.
   base.py             Interfaz abstracta ComunidadAdapterBase.

@@ -1,15 +1,21 @@
 """
 api/retos.py — administración de TipoReto dentro de una comunidad.
-Solo el admin de la comunidad puede crear tipos de reto. El método de
-verificación queda fijo en "votacion" en este MVP (regla #3 del
-alcance), aunque el modelo ya soporta otros valores a futuro. API
-JSON, autenticación JWT — ver api/auth_utils.py.
+Solo el admin de la comunidad puede crear tipos de reto.
+
+El método de verificación ya no es fijo: "alto" ahora dispara
+verificación automática por salud ("salud_automatica", ver
+core/verificadores/) en vez de evidencia+votación ("votacion"). Se
+elige solo a partir de nivel_confianza, no es un campo libre — así el
+resto del sistema (api/envios.py, la app móvil) puede confiar en que
+"alto" siempre significa lo mismo. API JSON, autenticación JWT — ver
+api/auth_utils.py.
 """
 from flask import Blueprint, request
 from flask_jwt_extended import jwt_required
 
 from extensions import db
 from core.modelo_eventos import Comunidad, MembresiaComunidad, TipoReto
+from core.verificadores.base import METRICAS_CONOCIDAS
 from api.auth_utils import usuario_actual
 from api.respuestas import ok, error
 from api.serializadores import serializar_tipo_reto
@@ -61,6 +67,28 @@ def crear(comunidad_id):
         errores.append("Los puntos base deben ser un número entero.")
         puntos_base = None
 
+    # nivel_confianza="alto" -> verificación automática por salud: hace
+    # falta saber qué métrica y qué umbral. Para "medio"/"bajo" estos
+    # campos se ignoran aunque el cliente los mande (siguen siendo
+    # evidencia + votación, sin métrica de por medio).
+    metrica_requerida = None
+    valor_objetivo = None
+    if nivel_confianza == "alto":
+        metrica_requerida = (body.get("metrica_requerida") or "").strip()
+        valor_objetivo_raw = str(body.get("valor_objetivo") or "").strip()
+
+        if metrica_requerida not in METRICAS_CONOCIDAS:
+            errores.append(
+                f"Elegí una métrica válida para verificación automática ({', '.join(METRICAS_CONOCIDAS)})."
+            )
+        try:
+            valor_objetivo = float(valor_objetivo_raw)
+            if valor_objetivo <= 0:
+                errores.append("El valor objetivo debe ser un número positivo.")
+        except ValueError:
+            errores.append("El valor objetivo debe ser un número.")
+            valor_objetivo = None
+
     if errores:
         return error(" ".join(errores), 400)
 
@@ -70,7 +98,9 @@ def crear(comunidad_id):
         descripcion=descripcion,
         puntos_base=puntos_base,
         nivel_confianza=nivel_confianza,
-        metodo_verificacion="votacion",  # fijo en el MVP
+        metodo_verificacion="salud_automatica" if nivel_confianza == "alto" else "votacion",
+        metrica_requerida=metrica_requerida,
+        valor_objetivo=valor_objetivo,
     )
     db.session.add(tipo_reto)
     db.session.commit()

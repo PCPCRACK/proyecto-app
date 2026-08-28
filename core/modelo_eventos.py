@@ -150,8 +150,20 @@ class TipoReto(db.Model):
     descripcion = db.Column(db.Text, nullable=True)
     puntos_base = db.Column(db.Integer, nullable=False)
     nivel_confianza = db.Column(db.String(10), nullable=False, default="medio")  # alto|medio|bajo
-    # Fijo a "votacion" en el MVP (única vía de verificación implementada).
+    # "votacion" (evidencia + votos, el original) o "salud_automatica"
+    # (ver core/verificadores/) — se elige solo a partir de
+    # nivel_confianza al crear el reto (api/retos.py), no es un campo
+    # libre: "alto" es hoy el único nivel que dispara verificación
+    # automática.
     metodo_verificacion = db.Column(db.String(20), nullable=False, default="votacion")
+
+    # Solo tienen sentido cuando metodo_verificacion="salud_automatica"
+    # (nivel_confianza="alto"). metrica_requerida es uno de
+    # core.verificadores.base.METRICAS_CONOCIDAS (ej. "pasos");
+    # valor_objetivo es el umbral que hay que alcanzar o superar
+    # (ej. 10000). Quedan en None para retos por votación.
+    metrica_requerida = db.Column(db.String(30), nullable=True)
+    valor_objetivo = db.Column(db.Float, nullable=True)
 
     comunidad = db.relationship("Comunidad", back_populates="tipos_reto")
     envios = db.relationship("Envio", back_populates="tipo_reto", cascade="all, delete-orphan")
@@ -169,11 +181,23 @@ class Envio(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
     tipo_reto_id = db.Column(db.Integer, db.ForeignKey("tipo_reto.id"), nullable=False)
-    foto_url = db.Column(db.String(300), nullable=False)
+    # Nullable porque un envío verificado por salud no tiene foto (ver
+    # fuente_verificacion abajo) — para el flujo original de
+    # evidencia+votación sigue siendo obligatoria (api/envios.py la exige).
+    foto_url = db.Column(db.String(300), nullable=True)
     # timestamp + usuario_id quedan siempre guardados para poder auditar
     # patrones sospechosos más adelante (regla de negocio #3 del MVP).
     timestamp = db.Column(db.DateTime, nullable=False, default=ahora_utc, index=True)
     estado = db.Column(db.String(20), nullable=False, default="pendiente")  # pendiente|aprobado|rechazado
+
+    # Quedan en None para el flujo original (evidencia + votación).
+    # Cuando el envío viene de un verificador automático (ver
+    # core/verificadores/), guardan de dónde salió el dato y qué se
+    # reportó — es lo que pide el punto de "auditar después si hace
+    # falta": nunca confiamos ciegamente, queda constancia de la fuente.
+    fuente_verificacion = db.Column(db.String(30), nullable=True)  # ej. "health_connect"
+    metrica_reportada = db.Column(db.String(30), nullable=True)
+    valor_reportado = db.Column(db.Float, nullable=True)
 
     usuario = db.relationship("Usuario", back_populates="envios")
     tipo_reto = db.relationship("TipoReto", back_populates="envios")
