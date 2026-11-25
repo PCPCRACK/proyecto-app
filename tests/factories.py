@@ -10,7 +10,7 @@ import string
 import uuid
 
 from extensions import db
-from core.modelo_eventos import Comunidad, Envio, MembresiaComunidad, TipoReto, Usuario, ahora_utc
+from core.modelo_eventos import Comunidad, Envio, MembresiaComunidad, PublicacionForo, TipoReto, Usuario, ahora_utc
 from core.temporadas import crear_temporada
 
 
@@ -43,8 +43,23 @@ def agregar_miembro(comunidad: Comunidad, usuario: Usuario, rol: str = "miembro"
     return membresia
 
 
-def crear_tipo_reto(comunidad: Comunidad, nombre: str = "Reto de prueba", puntos: int = 10) -> TipoReto:
-    reto = TipoReto(comunidad_id=comunidad.id, nombre=nombre, puntos_base=puntos)
+def crear_tipo_reto(
+    comunidad: Comunidad,
+    nombre: str = "Reto de prueba",
+    puntos: int = 10,
+    nivel_confianza: str = "medio",
+    metrica_requerida: str | None = None,
+    valor_objetivo: float | None = None,
+) -> TipoReto:
+    reto = TipoReto(
+        comunidad_id=comunidad.id,
+        nombre=nombre,
+        puntos_base=puntos,
+        nivel_confianza=nivel_confianza,
+        metodo_verificacion="salud_automatica" if nivel_confianza == "alto" else "votacion",
+        metrica_requerida=metrica_requerida,
+        valor_objetivo=valor_objetivo,
+    )
     db.session.add(reto)
     db.session.commit()
     return reto
@@ -61,3 +76,17 @@ def crear_envio(usuario: Usuario, tipo_reto: TipoReto, estado: str = "pendiente"
     db.session.add(envio)
     db.session.commit()
     return envio
+
+
+def crear_publicacion_foro(
+    usuario: Usuario, comunidad: Comunidad, texto: str = "Hola foro", timestamp=None
+) -> PublicacionForo:
+    publicacion = PublicacionForo(
+        comunidad_id=comunidad.id,
+        usuario_id=usuario.id,
+        texto=texto,
+        timestamp=timestamp or ahora_utc(),
+    )
+    db.session.add(publicacion)
+    db.session.commit()
+    return publicacion

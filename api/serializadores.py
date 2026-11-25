@@ -67,6 +67,8 @@ def serializar_tipo_reto(reto) -> dict:
         "puntos_base": reto.puntos_base,
         "nivel_confianza": reto.nivel_confianza,
         "metodo_verificacion": reto.metodo_verificacion,
+        "metrica_requerida": reto.metrica_requerida,
+        "valor_objetivo": reto.valor_objetivo,
     }
 
 
@@ -80,10 +82,27 @@ def serializar_envio(envio, usuario_actual_id: int | None = None) -> dict:
         "timestamp": envio.timestamp.isoformat(),
         "estado": envio.estado,
         "votos_positivos": sum(1 for v in envio.votos if v.aprueba),
+        "fuente_verificacion": envio.fuente_verificacion,
+        "metrica_reportada": envio.metrica_reportada,
+        "valor_reportado": envio.valor_reportado,
     }
     if usuario_actual_id is not None:
         data["es_propio"] = envio.usuario_id == usuario_actual_id
         data["ya_voto"] = any(v.usuario_votante_id == usuario_actual_id for v in envio.votos)
+    return data
+
+
+def serializar_publicacion_foro(publicacion, usuario_actual_id: int | None = None, es_admin: bool = False) -> dict:
+    data = {
+        "id": publicacion.id,
+        "comunidad_id": publicacion.comunidad_id,
+        "usuario": serializar_usuario_publico(publicacion.usuario),
+        "texto": publicacion.texto,
+        "foto_url": publicacion.foto_url,
+        "timestamp": publicacion.timestamp.isoformat(),
+    }
+    if usuario_actual_id is not None:
+        data["puede_borrar"] = es_admin or publicacion.usuario_id == usuario_actual_id
     return data
 
 

@@ -66,6 +66,39 @@ def crear_envio(usuario: Usuario, tipo_reto: TipoReto, foto_url: str) -> Envio:
     return envio
 
 
+def crear_envio_verificado(usuario: Usuario, tipo_reto: TipoReto, verificador, metrica: str, valor: float) -> Envio:
+    """Crea un Envio ya "aprobado" a partir de un dato de salud (retos
+    con nivel_confianza="alto", metodo_verificacion="salud_automatica")
+    — sin foto, sin pasar por votación. `verificador` es una instancia
+    de core.verificadores.base.VerificadorSaludBase (ver
+    core/verificadores/__init__.obtener_verificador).
+
+    Reusa la MISMA regla anti-abuso de 24h que evidencia+foto
+    (usuario_puede_enviar): es la misma tabla Envio la que cuenta,
+    solo cambia cómo se aprueba. VerificacionSaludError (si el dato no
+    alcanza) se deja propagar tal cual — la capa HTTP la atrapa igual
+    que ReglaNegocioError (ver api/envios.py)."""
+    puede, motivo = usuario_puede_enviar(usuario.id, tipo_reto.id)
+    if not puede:
+        raise ReglaNegocioError(motivo)
+
+    verificador.verificar(tipo_reto, metrica, valor)  # levanta VerificacionSaludError si no alcanza
+
+    envio = Envio(
+        usuario_id=usuario.id,
+        tipo_reto_id=tipo_reto.id,
+        foto_url=None,
+        timestamp=ahora_utc(),
+        estado="aprobado",
+        fuente_verificacion=verificador.fuente,
+        metrica_reportada=metrica,
+        valor_reportado=valor,
+    )
+    db.session.add(envio)
+    db.session.commit()
+    return envio
+
+
 # ---------------------------------------------------------------------------
 # Votación
 # ---------------------------------------------------------------------------

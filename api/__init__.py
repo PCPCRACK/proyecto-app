@@ -11,9 +11,11 @@ def register_blueprints(app):
     from api.retos import retos_bp
     from api.envios import envios_bp
     from api.perfil import perfil_bp
+    from api.foro import foro_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(comunidades_bp)
     app.register_blueprint(retos_bp)
     app.register_blueprint(envios_bp)
     app.register_blueprint(perfil_bp)
+    app.register_blueprint(foro_bp)
